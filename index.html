@@ -53,6 +53,17 @@ body{padding-bottom:40px}
 #ntBox .row button,#ntBox .row a{flex:1;min-width:120px;padding:12px 10px;border:0;border-radius:12px;background:var(--box);color:var(--tx);font-size:14px;text-align:center;text-decoration:none}
 #ntBox .msg{font-size:13px;color:var(--pt);margin-top:10px;min-height:18px;line-height:1.5}
 #ntBox .cl{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--pt);color:#fff;font-size:16px}
+#nfBox{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:90}
+#nfBox .bx{background:var(--card);color:var(--tx);border-radius:20px 20px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));width:100%;max-width:480px}
+#nfBox h3{margin:0 0 6px;font-size:18px}
+#nfBox .sm{font-size:13px;color:var(--sub);margin:0 0 12px;line-height:1.55}
+#nfBox textarea{display:block;width:100%;box-sizing:border-box;min-height:104px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--box);color:var(--tx);font-size:16px;font-family:inherit;line-height:1.5;resize:none}
+#nfBox .cnt{text-align:right;font-size:12px;color:var(--sub);margin:4px 2px 0}
+#nfBox .msg{font-size:13px;color:#e5484d;min-height:18px;margin-top:6px}
+#nfBox .row2{display:flex;gap:10px;margin-top:8px}
+#nfBox .row2 button{flex:1;padding:14px;border:0;border-radius:12px;background:var(--box);color:var(--tx);font-size:16px}
+#nfBox .row2 button.ok{background:var(--pt);color:#fff}
+#nfBox .clr{width:100%;margin-top:10px;padding:10px;border:0;background:none;color:var(--sub);font-size:13px;text-decoration:underline}
 .seg{display:flex;background:var(--box);border-radius:10px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;padding:9px;border-radius:8px;font-size:15px;color:var(--sub)}
 .seg button.on{background:var(--card);color:var(--tx);font-weight:600}
@@ -162,6 +173,15 @@ html,body{overflow-x:hidden}
 </div>
 <div id="mask" onclick="closeForm()"></div>
 <div id="sheet"></div>
+<div id="nfBox"><div class="bx">
+  <h3>📢 공지</h3>
+  <p class="sm">가족 모두에게 맨 위에 보여요. 글을 지우고 저장하면 공지가 사라져요.</p>
+  <textarea id="nfText" maxlength="200" placeholder="공지 내용을 입력하세요" oninput="$('nfCnt').textContent=this.value.length+'/200'"></textarea>
+  <div class="cnt" id="nfCnt">0/200</div>
+  <div class="msg" id="nfMsg"></div>
+  <div class="row2"><button onclick="closeNf()">취소</button><button class="ok" onclick="saveNotice()">저장</button></div>
+  <button class="clr" onclick="clearNotice()">공지 내리기</button>
+</div></div>
 <div id="ntBox"><div class="bx">
   <h3>🔔 상대 알림</h3>
   <p class="sm">내가 내역을 입력하면 상대 폰에 알림이 가요. 알림은 무료 앱 <b>ntfy</b>로 와요.</p>
@@ -253,9 +273,14 @@ function commit(isEdit){
   const date=isEdit?f.date:(f.date||sel),memo=(f.memo||'').trim();
   if(f.auto&&all.some(x=>x.date===date&&x.amount===amount&&x.memo===memo&&x.type===f.type)&&!confirm('같은 날짜·금액·내용의 내역이 이미 있어요.\n그래도 저장할까요?'))return;
   const o={id:isEdit?f.id:Date.now()+Math.random().toString(36).slice(2,6),date,type:f.type,cat:f.cat,who:f.who||'우리',amount,memo};
-  col().doc(o.id).set(o).then(()=>{if(!isEdit)notifyPartner(o)}).catch(fail);closeForm();
+  const prev=isEdit?all.find(x=>x.id===o.id):null;
+  col().doc(o.id).set(o).then(()=>{if(isEdit)notifyEdit(o,prev);else notifyPartner(o)}).catch(fail);closeForm();
 }
-function del(){if(!confirm('삭제할까요?')||!db)return;col().doc(f.id).delete().catch(fail);closeForm()}
+function del(){
+  if(!confirm('삭제할까요?')||!db)return;
+  const t=all.find(x=>x.id===f.id)||{...f};
+  col().doc(f.id).delete().then(()=>notifyDelete(t)).catch(fail);closeForm();
+}
 function closeForm(){$('mask').style.display='none';$('sheet').style.display='none'}
 let sp='m',sref=new Date(),st='out',fc='',fw='',cr=['',''],exp=false;
 const COL={식비:'#00c98a',생필품:'#08c8c0',카페:'#a1887f',건강:'#6fcf1b',주거비:'#5c7cfa',주유비:'#f08c00',미용:'#e64980',교통:'#7950f2',문화:'#15aabf',공과금:'#868e96',여행:'#12b886',패션:'#c6c800',편의점:'#fa5252',오락:'#be4bdb',선물:'#ff8787',데이트:'#f783ac',교육:'#4dabf7',통신:'#74c0fc',육아:'#ffa94d',기타:'#9aa0a6',생활비:'#08c8c0',보너스:'#00c98a',이월:'#adb5bd'};
@@ -378,12 +403,19 @@ function renderNotice(){
   el.style.display=noticeText?'block':'none';
 }
 function editNotice(){
-  if(!db)return alert('연결된 뒤에 다시 시도해주세요.');
-  const v=prompt('공지 메시지를 입력하세요.\n가족 모두에게 맨 위에 보여요.\n(비우고 확인하면 공지가 사라져요)',noticeText);
-  if(v===null)return;
-  const t=v.trim().slice(0,200);
-  (t?noticeRef().set({text:t,at:Date.now()}):noticeRef().delete()).catch(fail);
+  $('nfText').value=noticeText;$('nfCnt').textContent=noticeText.length+'/200';$('nfMsg').textContent='';
+  $('nfBox').style.display='flex';
+  try{$('nfText').focus()}catch(e){}
 }
+function closeNf(){$('nfBox').style.display='none'}
+function saveNotice(){
+  if(!db){$('nfMsg').textContent='연결된 뒤에 다시 시도해 주세요.';return}
+  const t=$('nfText').value.trim().slice(0,200);
+  const prevText=noticeText;
+  (t?noticeRef().set({text:t,at:Date.now()}):noticeRef().delete()).then(()=>notifyNotice(t,prevText)).catch(fail);
+  closeNf();
+}
+function clearNotice(){$('nfText').value='';saveNotice()}
 function listen(){
   noticeRef().onSnapshot(s=>{noticeText=s.exists?String(s.data().text||''):'';renderNotice()},()=>{});
   col().onSnapshot({includeMetadataChanges:true},snap=>{
@@ -436,6 +468,7 @@ async function runImport(list){
       await b.commit();
       setStat('가져오는 중… '+Math.min(i+400,list.length)+'/'+list.length);
     }
+    notifyImport(list);
     alert(list.length+'건을 가져왔어요.');
   }catch(e){fail(e)}
 }
@@ -516,20 +549,52 @@ async function ntTest(){
     ntMsg(r.ok?'시험 알림을 보냈어요. 잠시 뒤 ntfy 알림이 오는지 확인해 주세요.':'보내지 못했어요. (오류 '+r.status+')');
   }catch(e){ntMsg('보냈는지 확인하지 못했어요. ntfy 알림이 오는지 봐 주세요. 안 오면 인터넷 연결을 확인해 주세요.')}
 }
-async function notifyPartner(o){
+async function pushPartner(title,message){
   try{
     const me=getMe();
     if(!me||localStorage.getItem('ntOff')==='1'||!code||!(window.crypto&&crypto.subtle))return;
     const to=await topicFor(partnerOf(me));
-    const d=String(o.date).split('-'),parts=[];
-    if(o.date!==ymd(new Date()))parts.push((+d[1])+'/'+(+d[2]));
-    parts.push(o.cat);
-    if(o.memo)parts.push(o.memo);
-    parts.push((o.type==='in'?'+':'-')+won(Number(o.amount))+'원');
-    parts.push(nm(o.who||'우리'));
-    const title=(o.type==='in'?'💰 ':'💸 ')+nm(me)+'님이 '+(o.type==='in'?'수입':'지출')+' 입력';
-    await ntPost(to,title,parts.join(' · '));
+    await ntPost(to,title,message);
   }catch(e){}
+}
+const dShort=d=>{const a=String(d).split('-');return (+a[1])+'/'+(+a[2])};
+const txLine=o=>[o.cat,o.memo||'',(o.type==='in'?'+':'-')+won(Number(o.amount))+'원',nm(o.who||'우리')].filter(Boolean).join(' · ');
+async function notifyPartner(o){
+  const me=getMe();if(!me)return;
+  const when=o.date!==ymd(new Date())?dShort(o.date)+' · ':'';
+  const title=(o.type==='in'?'💰 ':'💸 ')+nm(me)+'님이 '+(o.type==='in'?'수입':'지출')+' 입력';
+  await pushPartner(title,when+txLine(o));
+}
+function diffTx(a,b){
+  const c=[];
+  if(a.date!==b.date)c.push('날짜 '+dShort(a.date)+'→'+dShort(b.date));
+  if(a.type!==b.type)c.push((a.type==='in'?'수입':'지출')+'→'+(b.type==='in'?'수입':'지출'));
+  if(a.cat!==b.cat)c.push('분류 '+a.cat+'→'+b.cat);
+  if((a.memo||'')!==(b.memo||''))c.push('내용 '+(a.memo||'없음')+'→'+(b.memo||'없음'));
+  if(Number(a.amount)!==Number(b.amount))c.push('금액 '+won(Number(a.amount))+'→'+won(Number(b.amount))+'원');
+  if((a.who||'우리')!==(b.who||'우리'))c.push('사람 '+nm(a.who||'우리')+'→'+nm(b.who||'우리'));
+  return c;
+}
+async function notifyEdit(o,prev){
+  const me=getMe();if(!me)return;
+  const ch=prev?diffTx(prev,o):[];
+  if(prev&&!ch.length)return;
+  await pushPartner('✏️ '+nm(me)+'님이 내역 수정',dShort(o.date)+' · '+txLine(o)+(ch.length?'\n변경: '+ch.join(', '):''));
+}
+async function notifyDelete(t,why){
+  const me=getMe();if(!me)return;
+  await pushPartner('🗑️ '+nm(me)+'님이 내역 삭제',dShort(t.date)+' · '+txLine(t)+(why?'\n('+why+')':''));
+}
+async function notifyImport(list){
+  const me=getMe();if(!me||!list.length)return;
+  const dates=list.map(o=>o.date).sort();
+  const so=list.filter(o=>o.type==='out').reduce((a,o)=>a+Number(o.amount),0),si=list.filter(o=>o.type==='in').reduce((a,o)=>a+Number(o.amount),0);
+  await pushPartner('📥 '+nm(me)+'님이 내역 '+list.length+'건 가져옴',dates[0]+' ~ '+dates[dates.length-1]+'\n지출 '+won(so)+'원 / 수입 '+won(si)+'원');
+}
+async function notifyNotice(t,prevText){
+  const me=getMe();if(!me||t===prevText)return;
+  if(t)await pushPartner('📢 '+nm(me)+'님이 공지를 바꿨어요',t);
+  else await pushPartner('📢 '+nm(me)+'님이 공지를 내렸어요','공지가 사라졌어요.');
 }
 
 // 카드 알림 자동 입력 (주소 뒤에 ?n=제목||내용 이 붙어서 열릴 때)
@@ -600,7 +665,7 @@ function runCancel(){
   const d=t.date.split('-');
   cur=new Date(+d[0],+d[1]-1,1);sel=t.date;render();
   if(confirm('결제 취소 알림이에요.\n\n'+(+d[1])+'월 '+(+d[2])+'일 · '+(t.memo||t.cat)+' · '+won(Number(t.amount))+'원\n\n이 내역을 삭제할까요?'))
-    col().doc(t.id).delete().catch(fail);
+    col().doc(t.id).delete().then(()=>notifyDelete(t,'카드 결제 취소 알림으로 삭제')).catch(fail);
 }
 function handleIncoming(){
   const m=location.href.match(/[?&]n=([\s\S]*)$/);if(!m)return;
