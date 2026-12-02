@@ -16,6 +16,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
 body{padding-bottom:40px}
+.notice{display:none;background:var(--pt);color:#fff;padding:9px 16px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
 .head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:var(--card)}
 .ttl{position:relative;font-size:22px;font-weight:600}
 .ttl input{position:absolute;inset:0;opacity:0;width:100%}
@@ -42,13 +43,8 @@ body{padding-bottom:40px}
 .empty button{background:var(--tx);color:var(--bg);border:0;border-radius:30px;padding:16px 36px;font-size:16px}
 #mask{position:fixed;inset:0;background:#0006;display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));display:none;max-height:90vh;overflow:auto}
-#exitBox{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:100;padding:24px}
-#exitBox .bx{background:var(--card);color:var(--tx);border-radius:18px;padding:26px 18px 18px;width:100%;max-width:320px;text-align:center}
-#exitBox p{margin:0 0 22px;font-size:17px;font-weight:600}
-#exitBox .bt{display:flex;gap:10px}
-#exitBox button{flex:1;padding:14px;font-size:16px;border:0;border-radius:12px;background:var(--box);color:var(--tx)}
-#exitBox button.ok{background:var(--pt);color:#fff}
-.foot>span:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end}
+#exitToast{position:fixed;left:50%;bottom:calc(60px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#000c;color:#fff;padding:11px 20px;border-radius:24px;font-size:15px;white-space:nowrap;display:none;z-index:100}
+.foot>span:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 #ntBox{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:90}
 #ntBox .bx{background:var(--card);color:var(--tx);border-radius:20px 20px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));width:100%;max-width:480px;max-height:90vh;overflow:auto}
 #ntBox h3{margin:0 0 6px;font-size:18px}
@@ -113,7 +109,7 @@ body{padding-bottom:40px}
 #setup h2{margin:0 0 6px}#setup p{color:var(--sub);font-size:14px;margin:4px 0 16px}
 #setup textarea,#setup input{width:100%;padding:12px;margin:6px 0 10px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--card);color:var(--tx);font-family:inherit}
 #setup button{width:100%;padding:15px;font-size:17px;background:var(--pt);color:#fff;border:0;border-radius:12px}
-.foot{display:flex;justify-content:space-between;align-items:center;padding:16px;font-size:12px;color:var(--sub)}
+.foot{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;align-items:center;padding:16px;font-size:12px;color:var(--sub)}
 .foot button{background:none;border:0;color:var(--sub);font-size:12px}
 .slideL{animation:slL .22s ease-out}.slideR{animation:slR .22s ease-out}
 @keyframes slL{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
@@ -133,6 +129,7 @@ html,body{overflow-x:hidden}
   <button onclick="saveSetup()">시작하기</button>
 </div>
 <div id="app" style="display:none">
+<div id="notice" class="notice" onclick="editNotice()"></div>
 <div class="head">
   <label class="ttl"><span id="ym"></span> ⌄<input type="month" id="mp" onchange="pick(this.value)"></label>
   <div><button class="plus" onclick="openSearch()" style="font-size:20px;font-weight:400">🔍</button><button class="plus" onclick="openStats()" style="font-size:22px;font-weight:400">📊</button><button class="plus" onclick="openForm()">+</button></div>
@@ -145,7 +142,7 @@ html,body{overflow-x:hidden}
 </div>
 <div class="wrap"><div class="cal" id="cal"></div></div>
 <div id="list"></div>
-<div class="foot"><span id="stat"></span><span><button id="themeBtn" onclick="cycleTheme()">🌗 화면: 자동</button><button onclick="openNt()">🔔 알림</button><button onclick="openImport()">📥 가져오기</button><button onclick="settings()">⚙ 설정</button></span></div>
+<div class="foot"><span id="stat"></span><span><button id="themeBtn" onclick="cycleTheme()">🌗 화면: 자동</button><button onclick="openNt()">🔔 알림</button><button onclick="editNotice()">📢 공지</button><button onclick="openImport()">📥 가져오기</button><button onclick="settings()">⚙ 설정</button></span></div>
 <input type="file" id="imf" accept=".json,application/json" style="display:none" onchange="readImport(this)">
 <div id="stats">
   <div class="sh"><button onclick="closeStats()">‹</button><b>통계</b><span style="width:32px"></span></div>
@@ -177,7 +174,7 @@ html,body{overflow-x:hidden}
   <div class="msg" id="ntMsg"></div>
   <button class="cl" onclick="closeNt()">닫기</button>
 </div></div>
-<div id="exitBox"><div class="bx"><p>앱을 종료할까요?</p><div class="bt"><button onclick="exitCancel()">취소</button><button class="ok" onclick="exitOk()">종료</button></div></div></div>
+<div id="exitToast">한 번 더 누르면 종료돼요</div>
 
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -369,7 +366,21 @@ function settings(){
     localStorage.removeItem('fb');localStorage.removeItem('code');location.reload();
   }
 }
+let noticeText='';
+const noticeRef=()=>db.collection('families').doc(code).collection('meta').doc('notice');
+function renderNotice(){
+  const el=$('notice');el.textContent=noticeText?'📢 '+noticeText:'';
+  el.style.display=noticeText?'block':'none';
+}
+function editNotice(){
+  if(!db)return alert('연결된 뒤에 다시 시도해주세요.');
+  const v=prompt('공지 메시지를 입력하세요.\n가족 모두에게 맨 위에 보여요.\n(비우고 확인하면 공지가 사라져요)',noticeText);
+  if(v===null)return;
+  const t=v.trim().slice(0,200);
+  (t?noticeRef().set({text:t,at:Date.now()}):noticeRef().delete()).catch(fail);
+}
 function listen(){
+  noticeRef().onSnapshot(s=>{noticeText=s.exists?String(s.data().text||''):'';renderNotice()},()=>{});
   col().onSnapshot({includeMetadataChanges:true},snap=>{
     all=snap.docs.map(d=>({id:d.id,...d.data()}));render();
     if(pendingCancel&&!snap.metadata.fromCache)runCancel();
@@ -439,31 +450,20 @@ document.addEventListener('touchend',e=>{
   if(Date.now()-tt<700&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)stepMonth(dx>0?-1:1);
 },{passive:true});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-// 뒤로가기 → 종료 확인
-let exitGuard=false,exiting=false;
+// 뒤로가기 → 안내 후 2초 안에 한 번 더 누르면 종료
+let exitGuard=false,exitTimer=null;
 function armBack(){
   if(exitGuard)return;
   if(history.state&&history.state.g){exitGuard=true;return}
   history.pushState({g:1},'');exitGuard=true;
 }
-function exitCancel(){$('exitBox').style.display='none';history.pushState({g:1},'');exitGuard=true}
-function exitOk(){
-  exiting=true;$('exitBox').style.display='none';
-  try{window.close()}catch(e){}
-  setTimeout(()=>{
-    history.back();
-    setTimeout(()=>{
-      exitGuard=true;
-      alert('자동으로 종료되지 않았어요.\n폰의 뒤로가기를 한 번 더 눌러 주세요.');
-    },400);
-  },300);
-}
 addEventListener('click',armBack,true);
 addEventListener('touchend',armBack,true);
 addEventListener('popstate',()=>{
-  if(exiting)return;
   exitGuard=false;
-  $('exitBox').style.display='flex';
+  $('exitToast').style.display='block';
+  clearTimeout(exitTimer);
+  exitTimer=setTimeout(()=>{$('exitToast').style.display='none';armBack()},2000);
 });
 // 상대 알림 (ntfy): 저장하면 상대 폰의 비밀 주소로 알림을 보내요
 let ntTopic='';
