@@ -539,7 +539,8 @@ function copyTopic(){
   catch(e){ntMsg('복사하지 못했어요. 구독하기 버튼을 눌러 주세요.')}
 }
 async function ntPost(topic,title,message){
-  return fetch('https://ntfy.sh',{method:'POST',body:JSON.stringify({topic,title,message})});
+  const base=new URL('./',location.href).href;
+  return fetch('https://ntfy.sh',{method:'POST',body:JSON.stringify({topic,title,message,click:base,icon:base+'icon-192.png'})});
 }
 async function ntTest(){
   const me=getMe();if(!me)return;
